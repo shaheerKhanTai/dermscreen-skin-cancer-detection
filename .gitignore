@@ -22,3 +22,4 @@ ml/training/*.log
 # OS / editor
 .vscode/
 .DS_Store
+docs/
