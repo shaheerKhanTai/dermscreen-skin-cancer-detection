@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analyze — DermScreen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div id="nav"></div>
+
+  <main class="max-w-6xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold text-slate-900">Analyze a skin lesion</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      Upload a close-up or dermatoscopic image. Predictions are experimental and
+      <strong>not</strong> a diagnosis.
+    </p>
+
+    <div id="disclaimer" class="mt-4 hidden rounded-xl bg-amber-50 ring-1 ring-amber-200 text-amber-800 px-4 py-3 text-sm">
+      ⚠️ Not a medical device. Consult a qualified dermatologist for any concern.
+    </div>
+
+    <div class="mt-6 grid lg:grid-cols-2 gap-6">
+      <!-- Upload side -->
+      <section class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <div id="dropzone"
+             class="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50/40 transition">
+          <div class="text-4xl">📤</div>
+          <p class="mt-3 font-medium text-slate-700">Drag &amp; drop an image here</p>
+          <p class="text-sm text-slate-500">or click to browse · JPG, PNG, WEBP · max 10 MB</p>
+          <input id="file" type="file" accept="image/*" class="hidden" />
+        </div>
+
+        <div id="previewWrap" class="mt-4 hidden">
+          <img id="preview" alt="Selected lesion" class="w-full max-h-72 object-contain rounded-xl ring-1 ring-slate-200" />
+          <div class="mt-3 flex items-center justify-between">
+            <span id="fileName" class="text-sm text-slate-500 truncate"></span>
+            <button id="clearBtn" class="text-sm text-slate-500 hover:text-red-600">Remove</button>
+          </div>
+        </div>
+
+        <label class="mt-4 flex items-center gap-2 text-sm text-slate-600">
+          <input id="explain" type="checkbox" checked class="rounded" />
+          Show Grad-CAM explanation
+        </label>
+
+        <button id="analyzeBtn" disabled
+                class="mt-5 w-full py-3 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed">
+          Analyze image
+        </button>
+        <p id="error" class="mt-3 hidden text-sm text-red-600"></p>
+      </section>
+
+      <!-- Results side -->
+      <section id="results" class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <div id="emptyState" class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-16">
+          <div class="text-5xl">🔬</div>
+          <p class="mt-3">Results will appear here.</p>
+        </div>
+
+        <div id="loading" class="hidden h-full flex-col items-center justify-center text-center py-16">
+          <div class="h-10 w-10 rounded-full border-4 border-teal-200 border-t-teal-600 animate-spin"></div>
+          <p class="mt-4 text-slate-500">Running inference…</p>
+        </div>
+
+        <div id="resultBody" class="hidden">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-sm text-slate-500">Predicted class</p>
+              <h2 id="topName" class="text-2xl font-bold text-slate-900"></h2>
+              <p id="topConf" class="text-sm text-slate-500"></p>
+            </div>
+            <div id="urgency"></div>
+          </div>
+
+          <div id="abstainNote" class="mt-3 hidden rounded-lg bg-amber-50 ring-1 ring-amber-200 text-amber-800 px-3 py-2 text-sm">
+            The model's confidence is low, so no class is asserted. Please see a dermatologist.
+          </div>
+
+          <div class="mt-5">
+            <p class="text-sm font-medium text-slate-600 mb-2">Class probabilities</p>
+            <div class="h-64"><canvas id="chart"></canvas></div>
+          </div>
+
+          <div id="camWrap" class="mt-5 hidden">
+            <p class="text-sm font-medium text-slate-600 mb-2">Grad-CAM — where the model looked</p>
+            <img id="cam" alt="Grad-CAM heatmap" class="w-full max-w-xs rounded-xl ring-1 ring-slate-200" />
+            <p class="mt-1 text-xs text-slate-400">Approximate explanation, not proof of correct reasoning.</p>
+          </div>
+
+          <a id="savedLink" href="history.html" class="mt-5 inline-block text-sm text-teal-700 font-medium hover:underline">
+            View in history →
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { mountNav, requireLogin, api, CLASS_META, pct, urgencyBadge } from './js/common.js';
+    mountNav('predict.html');
+    requireLogin();
+
+    let selectedFile = null;
+    let chart = null;
+    const $ = (id) => document.getElementById(id);
+
+    $('disclaimer').classList.remove('hidden');
+
+    const dropzone = $('dropzone');
+    const fileInput = $('file');
+
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('border-teal-400', 'bg-teal-50/40'); };
+    dropzone.ondragleave = () => dropzone.classList.remove('border-teal-400', 'bg-teal-50/40');
+    dropzone.ondrop = (e) => {
+      e.preventDefault(); dropzone.classList.remove('border-teal-400', 'bg-teal-50/40');
+      if (e.dataTransfer.files?.[0]) setFile(e.dataTransfer.files[0]);
+    };
+    fileInput.onchange = (e) => { if (e.target.files?.[0]) setFile(e.target.files[0]); };
+
+    function setFile(f) {
+      if (!f.type.startsWith('image/')) { showError('Please choose an image file.'); return; }
+      if (f.size > 10 * 1024 * 1024) { showError('Image exceeds 10 MB.'); return; }
+      selectedFile = f;
+      $('fileName').textContent = f.name;
+      $('preview').src = URL.createObjectURL(f);
+      $('previewWrap').classList.remove('hidden');
+      $('analyzeBtn').disabled = false;
+      hideError();
+    }
+
+    $('clearBtn').onclick = () => {
+      selectedFile = null; fileInput.value = '';
+      $('previewWrap').classList.add('hidden');
+      $('analyzeBtn').disabled = true;
+    };
+
+    function showError(m) { $('error').textContent = m; $('error').classList.remove('hidden'); }
+    function hideError() { $('error').classList.add('hidden'); }
+
+    $('analyzeBtn').onclick = async () => {
+      if (!selectedFile) return;
+      hideError();
+      $('emptyState').classList.add('hidden');
+      $('resultBody').classList.add('hidden');
+      $('loading').classList.remove('hidden');
+      $('loading').classList.add('flex');
+      $('analyzeBtn').disabled = true;
+
+      const fd = new FormData();
+      fd.append('image', selectedFile);
+      fd.append('explain', $('explain').checked ? 'true' : 'false');
+
+      try {
+        const r = await api('/predictions', { method: 'POST', body: fd, isForm: true });
+        render(r);
+      } catch (err) {
+        $('emptyState').classList.remove('hidden');
+        showError(err.message);
+      } finally {
+        $('loading').classList.add('hidden');
+        $('loading').classList.remove('flex');
+        $('analyzeBtn').disabled = false;
+      }
+    };
+
+    function render(r) {
+      $('resultBody').classList.remove('hidden');
+      $('topName').textContent = r.top_name;
+      $('topConf').textContent = `Confidence ${pct(r.confidence)} · malignant-as-a-group ${pct(r.malignant_prob)}`;
+      $('urgency').innerHTML = urgencyBadge(r.urgency);
+
+      $('abstainNote').classList.toggle('hidden', !r.abstain);
+
+      const cam = $('camWrap');
+      if (r.gradcam) { $('cam').src = r.gradcam; cam.classList.remove('hidden'); }
+      else cam.classList.add('hidden');
+
+      const classes = Object.keys(r.scores);
+      const values = classes.map((c) => r.scores[c] * 100);
+      const colors = classes.map((c) => CLASS_META[c]?.color || '#94a3b8');
+
+      if (chart) chart.destroy();
+      chart = new Chart($('chart'), {
+        type: 'bar',
+        data: {
+          labels: classes.map((c) => CLASS_META[c]?.short || c),
+          datasets: [{ data: values, backgroundColor: colors, borderRadius: 6 }],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.x.toFixed(1)}%` } },
+          },
+          scales: {
+            x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } },
+          },
+        },
+      });
+    }
+  </script>
+</body>
+</html>

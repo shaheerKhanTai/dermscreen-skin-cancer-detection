@@ -1,0 +1,12 @@
+device=cpu  threads=10  unfreeze=False
+train=6490  val=1298  classes=['nv', 'mel', 'bkl', 'bcc', 'akiec', 'vasc', 'df']
+class weights: {'nv': 0.21, 'mel': 1.433, 'bkl': 1.324, 'bcc': 2.68, 'akiec': 4.158, 'vasc': 10.417, 'df': 12.701}
+epoch 1/3  train_loss=1.5137 acc=0.572 | val_acc=0.589 macroF1=0.399 mel_recall=0.527  (556s)
+  -> saved new best (macroF1=0.399)
+epoch 2/3  train_loss=1.2294 acc=0.604 | val_acc=0.585 macroF1=0.419 mel_recall=0.589  (1024s)
+  -> saved new best (macroF1=0.419)
+epoch 3/3  train_loss=1.1341 acc=0.621 | val_acc=0.631 macroF1=0.435 mel_recall=0.434  (1580s)
+  -> saved new best (macroF1=0.435)
+
+DONE in 26.3 min. metrics -> C:\Users\USert\Desktop\Skin Cancer Classifier\ml\models\metrics.json
+TEST  macroF1=0.370  mel_recall=0.380  acc=0.586

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Model performance — DermScreen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div id="nav"></div>
+  <main class="max-w-6xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold text-slate-900">Model performance</h1>
+    <p class="mt-1 text-sm text-slate-500">Real evaluation metrics on the held-out test split — no invented numbers.</p>
+
+    <div id="modelInfo" class="mt-4 text-sm text-slate-500"></div>
+
+    <div id="kpis" class="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+
+    <div class="mt-6 grid lg:grid-cols-2 gap-6">
+      <section class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <h2 class="font-semibold">Per-class recall (sensitivity)</h2>
+        <div class="mt-4 h-72"><canvas id="recallChart"></canvas></div>
+      </section>
+      <section class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <h2 class="font-semibold">Confusion matrix (test)</h2>
+        <div class="mt-4 overflow-x-auto"><div id="cm" class="text-xs"></div></div>
+      </section>
+    </div>
+
+    <section class="mt-6 bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+      <h2 class="font-semibold">Per-class metrics</h2>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-slate-500 border-b border-slate-200">
+              <th class="py-2 pr-4">Class</th>
+              <th class="py-2 pr-4">Precision</th>
+              <th class="py-2 pr-4">Recall</th>
+              <th class="py-2 pr-4">Specificity</th>
+              <th class="py-2 pr-4">F1</th>
+              <th class="py-2">Support</th>
+            </tr>
+          </thead>
+          <tbody id="metricsBody"></tbody>
+        </table>
+      </div>
+      <p class="mt-4 text-xs text-slate-400">
+        Melanoma recall is the most clinically important single number — a false
+        negative can delay diagnosis.
+      </p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { mountNav, api, CLASS_META, CLASSES } from './js/common.js';
+    mountNav('dashboard.html');
+
+    const pct = (v) => (v * 100).toFixed(1) + '%';
+
+    async function load() {
+      try {
+        const [info, stored] = await Promise.all([
+          api('/health/model').catch(() => null),
+          api('/health/model/metrics').catch(() => ({ active: null })),
+        ]);
+
+        if (info) {
+          document.getElementById('modelInfo').textContent =
+            `Loaded model: ${info.arch} · version ${info.model_version} · temperature ${info.temperature?.toFixed(3) ?? '—'}`;
+        }
+
+        const metrics = stored?.active?.metrics?.test || null;
+        if (!metrics) {
+          document.getElementById('kpis').innerHTML =
+            `<p class="col-span-4 text-sm text-slate-500">No evaluation metrics registered in the database yet. Run the training + registration step.</p>`;
+          return;
+        }
+
+        const cards = [
+          ['Accuracy', pct(metrics.accuracy)],
+          ['Macro F1', metrics.macro_f1.toFixed(3)],
+          ['Malignant recall', pct(metrics.malignant_recall)],
+          ['Macro ROC-AUC', metrics.macro_auc_ovr != null ? metrics.macro_auc_ovr.toFixed(3) : '—'],
+        ];
+        document.getElementById('kpis').innerHTML = cards.map(([l, v]) => `
+          <div class="bg-white rounded-xl ring-1 ring-slate-200 p-4">
+            <p class="text-xs text-slate-500">${l}</p>
+            <p class="mt-1 text-2xl font-bold text-slate-900">${v}</p>
+          </div>`).join('');
+
+        // recall chart
+        new Chart(document.getElementById('recallChart'), {
+          type: 'bar',
+          data: {
+            labels: CLASSES.map((c) => CLASS_META[c].short),
+            datasets: [{
+              data: CLASSES.map((c) => (metrics.per_class[c]?.recall ?? 0) * 100),
+              backgroundColor: CLASSES.map((c) => CLASS_META[c].color),
+              borderRadius: 6,
+            }],
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } } },
+          },
+        });
+
+        // confusion matrix heatmap (simple CSS grid)
+        const cm = metrics.confusion_matrix;
+        const max = Math.max(...cm.flat());
+        let html = '<table class="border-separate border-spacing-1"><thead><tr><th></th>' +
+          CLASSES.map((c) => `<th class="px-1 font-mono">${c}</th>`).join('') + '</tr></thead><tbody>';
+        cm.forEach((row, i) => {
+          html += `<tr><th class="text-right pr-2 font-mono">${CLASSES[i]}</th>`;
+          row.forEach((val, j) => {
+            const a = max ? val / max : 0;
+            const bg = i === j ? `rgba(13,148,136,${0.15 + a * 0.85})` : `rgba(100,116,139,${a * 0.45})`;
+            const color = a > 0.5 ? '#fff' : '#1e293b';
+            html += `<td class="w-10 h-9 text-center rounded" style="background:${bg};color:${color}">${val}</td>`;
+          });
+          html += '</tr>';
+        });
+        html += '</tbody></table><p class="mt-2 text-xs text-slate-400">Rows = true class, columns = predicted.</p>';
+        document.getElementById('cm').innerHTML = html;
+
+        // per-class table
+        document.getElementById('metricsBody').innerHTML = CLASSES.map((c) => {
+          const m = metrics.per_class[c] || {};
+          return `<tr class="border-b border-slate-100">
+            <td class="py-2 pr-4 font-medium">${CLASS_META[c].name}</td>
+            <td class="py-2 pr-4">${(m.precision ?? 0).toFixed(3)}</td>
+            <td class="py-2 pr-4">${(m.recall ?? 0).toFixed(3)}</td>
+            <td class="py-2 pr-4">${(m.specificity ?? 0).toFixed(3)}</td>
+            <td class="py-2 pr-4">${(m.f1 ?? 0).toFixed(3)}</td>
+            <td class="py-2">${m.support ?? 0}</td>
+          </tr>`;
+        }).join('');
+      } catch (e) {
+        document.getElementById('kpis').innerHTML =
+          `<p class="col-span-4 text-sm text-red-600">${e.message}</p>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

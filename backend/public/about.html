@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About — DermScreen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div id="nav"></div>
+  <main class="max-w-3xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold text-slate-900">How this works</h1>
+
+    <section class="mt-6 bg-white rounded-2xl ring-1 ring-slate-200 p-6 space-y-4 text-slate-700">
+      <p>
+        An uploaded image travels through a small pipeline:
+      </p>
+      <div class="flex flex-wrap items-center gap-2 text-sm font-medium">
+        <span class="px-3 py-1.5 rounded-lg bg-slate-100">Browser</span> →
+        <span class="px-3 py-1.5 rounded-lg bg-slate-100">Express API</span> →
+        <span class="px-3 py-1.5 rounded-lg bg-slate-100">FastAPI + PyTorch</span> →
+        <span class="px-3 py-1.5 rounded-lg bg-slate-100">PostgreSQL</span> →
+        <span class="px-3 py-1.5 rounded-lg bg-slate-100">Browser</span>
+      </div>
+
+      <h2 class="font-semibold pt-2">Model</h2>
+      <p class="text-sm">
+        Transfer learning from an ImageNet-pretrained EfficientNet-B0 (with a
+        ResNet50 baseline for comparison), fine-tuned on HAM10000. Class imbalance
+        is handled with weighted loss, and confidences are temperature-calibrated
+        on the validation split.
+      </p>
+
+      <h2 class="font-semibold pt-2">Decision support, not diagnosis</h2>
+      <ul class="text-sm list-disc pl-5 space-y-1">
+        <li>Reports all seven class probabilities, not a single verdict.</li>
+        <li>Abstains ("see a dermatologist") when confidence is low.</li>
+        <li>Separately estimates the combined malignant probability (mel + bcc + akiec).</li>
+        <li>Shows a Grad-CAM heatmap — an <em>approximate</em> explanation, not proof.</li>
+      </ul>
+
+      <h2 class="font-semibold pt-2">Known limitations</h2>
+      <ul class="text-sm list-disc pl-5 space-y-1">
+        <li>Trained on dermatoscopic images, predominantly light skin — may not generalise to phone photos or darker skin.</li>
+        <li>Rare classes (df, vasc) are poorly represented and hard to learn.</li>
+        <li>This is an academic research prototype and is <strong>not clinically validated</strong>.</li>
+      </ul>
+    </section>
+
+    <section class="mt-6 rounded-2xl bg-red-50 ring-1 ring-red-200 p-6 text-red-800">
+      <h2 class="font-semibold">Medical disclaimer</h2>
+      <p class="mt-2 text-sm">
+        This application does not provide medical advice, diagnosis, or treatment.
+        Predictions are experimental. If you are concerned about a skin lesion,
+        consult a qualified dermatologist or healthcare professional promptly.
+      </p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { mountNav } from './js/common.js';
+    mountNav('about.html');
+  </script>
+</body>
+</html>

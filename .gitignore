@@ -1,0 +1,24 @@
+# datasets (5 GB, not tracked)
+datasets/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+backend/node_modules/
+backend/.env
+
+# Model binaries & large artifacts (ship only the active checkpoint)
+ml/models/*.pt
+!ml/models/efficientnet_b0.pt
+ml/checkpoints/
+# keep metrics/config JSON (small, useful for the dashboard)
+
+# training logs
+ml/training/*.log
+
+# OS / editor
+.vscode/
+.DS_Store

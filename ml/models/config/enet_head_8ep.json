@@ -1,0 +1,49 @@
+{
+  "run_name": "enet_head_8ep",
+  "arch": "efficientnet_b0",
+  "temperature": 0.7055520415306091,
+  "device": "cpu",
+  "splits": {
+    "test": {
+      "n_images": 1298,
+      "n_lesions": 1035,
+      "class_counts": {
+        "nv": 882,
+        "mel": 129,
+        "bkl": 141,
+        "bcc": 69,
+        "akiec": 45,
+        "vasc": 18,
+        "df": 14
+      }
+    },
+    "train": {
+      "n_images": 6490,
+      "n_lesions": 5175,
+      "class_counts": {
+        "nv": 4412,
+        "mel": 647,
+        "bkl": 700,
+        "bcc": 346,
+        "akiec": 223,
+        "vasc": 89,
+        "df": 73
+      }
+    },
+    "val": {
+      "n_images": 1298,
+      "n_lesions": 1035,
+      "class_counts": {
+        "nv": 882,
+        "mel": 129,
+        "bkl": 141,
+        "bcc": 69,
+        "akiec": 45,
+        "vasc": 18,
+        "df": 14
+      }
+    },
+    "lesions_spanning_multiple_splits": 0
+  },
+  "evaluated_from": "C:/Users/USert/Desktop/Skin Cancer Classifier/ml/models/efficientnet_b0.pt"
+}

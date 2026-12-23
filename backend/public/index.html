@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DermScreen — Skin Lesion Classification (Research)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div id="nav"></div>
+
+  <main class="max-w-6xl mx-auto px-4">
+    <!-- Hero -->
+    <section class="py-14 md:py-20 grid md:grid-cols-2 gap-10 items-center">
+      <div>
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-semibold ring-1 ring-teal-200">
+          Research prototype · not a medical device
+        </span>
+        <h1 class="mt-5 text-4xl md:text-5xl font-bold tracking-tight text-slate-900">
+          Skin lesion screening,<br />
+          <span class="text-teal-600">explained.</span>
+        </h1>
+        <p class="mt-5 text-lg text-slate-600 max-w-xl">
+          Upload a close-up image of a skin lesion and get an experimental
+          seven-class prediction trained on the HAM10000 dataset — with a
+          Grad-CAM map showing what the model looked at.
+        </p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="predict.html" class="px-5 py-3 rounded-xl bg-teal-600 text-white font-semibold hover:bg-teal-700 transition">
+            Analyze an image
+          </a>
+          <a href="about.html" class="px-5 py-3 rounded-xl bg-white ring-1 ring-slate-200 font-semibold hover:bg-slate-100 transition">
+            How it works
+          </a>
+        </div>
+        <p class="mt-6 text-sm text-slate-500 max-w-md">
+          ⚠️ This is an academic tool. It is <strong>not</strong> a diagnosis.
+          Always consult a qualified dermatologist about any skin lesion.
+        </p>
+      </div>
+      <div class="relative">
+        <div class="aspect-square rounded-3xl bg-gradient-to-br from-teal-100 via-slate-100 to-blue-100 ring-1 ring-slate-200 flex items-center justify-center">
+          <div class="text-center">
+            <div class="text-7xl">🩺</div>
+            <p class="mt-3 text-slate-500 text-sm">HAM10000 · 7 classes · EfficientNet-B0</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature cards -->
+    <section class="pb-16 grid sm:grid-cols-3 gap-5">
+      <div class="p-6 rounded-2xl bg-white ring-1 ring-slate-200">
+        <div class="text-2xl">🎯</div>
+        <h3 class="mt-3 font-semibold">Seven-class prediction</h3>
+        <p class="mt-1 text-sm text-slate-600">Scores for every HAM10000 diagnosis, with an abstention when the model is unsure.</p>
+      </div>
+      <div class="p-6 rounded-2xl bg-white ring-1 ring-slate-200">
+        <div class="text-2xl">🔥</div>
+        <h3 class="mt-3 font-semibold">Grad-CAM explainability</h3>
+        <p class="mt-1 text-sm text-slate-600">A heatmap of the regions that influenced the model — approximate, not proof of reasoning.</p>
+      </div>
+      <div class="p-6 rounded-2xl bg-white ring-1 ring-slate-200">
+        <div class="text-2xl">📊</div>
+        <h3 class="mt-3 font-semibold">Honest metrics</h3>
+        <p class="mt-1 text-sm text-slate-600">Per-class recall, confusion matrix and melanoma sensitivity — no cherry-picked accuracy.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white">
+    <div class="max-w-6xl mx-auto px-4 py-6 text-sm text-slate-500 flex flex-wrap justify-between gap-2">
+      <span>DermScreen · academic research prototype</span>
+      <span>Built on HAM10000 · PyTorch · Express · PostgreSQL</span>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { mountNav } from './js/common.js';
+    mountNav('index.html');
+  </script>
+</body>
+</html>

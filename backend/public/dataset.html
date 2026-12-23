@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dataset — HAM10000 · DermScreen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div id="nav"></div>
+  <main class="max-w-5xl mx-auto px-4 py-10">
+    <h1 class="text-2xl font-bold text-slate-900">About the HAM10000 dataset</h1>
+    <p class="mt-2 text-slate-600 max-w-3xl">
+      HAM10000 ("Human Against Machine with 10,000 training images") is a public
+      collection of dermatoscopic images of pigmented skin lesions across seven
+      diagnostic categories. It is predominantly light-skinned and dermatoscopic —
+      a limitation for real-world use.
+    </p>
+
+    <div class="mt-8 grid md:grid-cols-2 gap-6">
+      <section class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <h2 class="font-semibold">Class distribution (metadata)</h2>
+        <div class="mt-4 h-72"><canvas id="distChart"></canvas></div>
+      </section>
+
+      <section class="bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+        <h2 class="font-semibold">Integrity snapshot (this build)</h2>
+        <ul class="mt-4 space-y-2 text-sm">
+          <li class="flex justify-between"><span class="text-slate-500">Metadata records</span><span class="font-semibold">10,015</span></li>
+          <li class="flex justify-between"><span class="text-slate-500">Images available</span><span class="font-semibold">9,086</span></li>
+          <li class="flex justify-between"><span class="text-slate-500">Missing images</span><span class="font-semibold">929</span></li>
+          <li class="flex justify-between"><span class="text-slate-500">Lesions spanning splits</span><span class="font-semibold text-green-600">0</span></li>
+        </ul>
+        <p class="mt-4 text-xs text-slate-400">
+          Splits are lesion-disjoint (all images of one lesion stay in one split)
+          to prevent leakage between train/val/test.
+        </p>
+      </section>
+    </div>
+
+    <section class="mt-6 bg-white rounded-2xl ring-1 ring-slate-200 p-6">
+      <h2 class="font-semibold">The seven diagnostic classes</h2>
+      <div id="classes" class="mt-4 grid sm:grid-cols-2 gap-3"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { mountNav, CLASS_META } from './js/common.js';
+    mountNav('dataset.html');
+
+    // Counts from the HAM10000 metadata (full 10,015 records).
+    const counts = { nv: 6705, mel: 1113, bkl: 1099, bcc: 514, akiec: 327, vasc: 142, df: 115 };
+    const order = ['mel', 'bcc', 'akiec', 'nv', 'bkl', 'df', 'vasc']; // malignancy-first for the list
+    const chartOrder = ['nv', 'mel', 'bkl', 'bcc', 'akiec', 'df', 'vasc'];
+
+    new Chart(document.getElementById('distChart'), {
+      type: 'bar',
+      data: {
+        labels: chartOrder.map((c) => CLASS_META[c].short),
+        datasets: [{
+          data: chartOrder.map((c) => counts[c]),
+          backgroundColor: chartOrder.map((c) => CLASS_META[c].color),
+          borderRadius: 6,
+        }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } },
+      },
+    });
+
+    const malignant = new Set(['mel', 'bcc', 'akiec']);
+    document.getElementById('classes').innerHTML = order.map((c) => `
+      <div class="flex items-start gap-3 p-3 rounded-xl ring-1 ring-slate-100">
+        <span class="h-3 w-3 rounded-full mt-1.5 shrink-0" style="background:${CLASS_META[c].color}"></span>
+        <div>
+          <p class="font-medium">
+            ${CLASS_META[c].name}
+            ${malignant.has(c) ? '<span class="ml-1 text-xs text-red-600 font-semibold">malignant</span>' : ''}
+          </p>
+          <p class="text-sm text-slate-500">${counts[c].toLocaleString()} images</p>
+        </div>
+      </div>`).join('');
+  </script>
+</body>
+</html>
