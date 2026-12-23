@@ -14,6 +14,16 @@ export const CLASS_META = {
 const TOKEN_KEY = 'skc_token';
 const USER_KEY = 'skc_user';
 
+function tokenIsValid(token) {
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)));
+    return typeof payload.exp !== 'number' || payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export const auth = {
   get token() { return localStorage.getItem(TOKEN_KEY); },
   get user() {
@@ -27,7 +37,7 @@ export const auth = {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
   },
-  isLoggedIn() { return Boolean(this.token); },
+  isLoggedIn() { const t = this.token; return Boolean(t) && tokenIsValid(t); },
 };
 
 /** Fetch wrapper adding JSON + Bearer token; throws Error(message) on non-2xx. */
@@ -45,6 +55,12 @@ export async function api(path, { method = 'GET', body, headers = {}, isForm = f
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};
   if (!res.ok) {
+    // Session expired or invalid: clear it and send the user back to sign in.
+    if (res.status === 401 && !path.startsWith('/auth/') && auth.token) {
+      auth.clear();
+      const next = encodeURIComponent(location.pathname.split('/').pop() + location.search);
+      location.replace(`login.html?next=${next}`);
+    }
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = data;
@@ -65,7 +81,8 @@ export function mountNav(active) {
     ['dataset.html', 'Dataset'],
     ['about.html', 'About'],
   ];
-  const user = auth.user;
+  if (auth.token && !auth.isLoggedIn()) auth.clear();
+  const user = auth.isLoggedIn() ? auth.user : null;
   el.innerHTML = `
     <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-40">
       <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
