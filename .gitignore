@@ -1,6 +1,9 @@
 # datasets (5 GB, not tracked)
 datasets/
 
+# doc files
+docs/
+
 # Python
 .venv/
 __pycache__/
@@ -9,6 +12,7 @@ __pycache__/
 # Node
 backend/node_modules/
 backend/.env
+backend/.env.example
 
 # Model binaries & large artifacts (ship only the active checkpoint)
 ml/models/*.pt
@@ -22,4 +26,3 @@ ml/training/*.log
 # OS / editor
 .vscode/
 .DS_Store
-docs/
